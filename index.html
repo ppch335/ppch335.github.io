@@ -69,7 +69,7 @@
     position: fixed; z-index: 20; right: 8px;
     bottom: calc(30px + max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)));
     min-width: 44px; min-height: 44px; background: none; border: none; padding: 6px;
-    font-size: 16px; color: rgba(190, 214, 245, .38); cursor: pointer;
+    font-size: 19px; color: rgba(190, 214, 245, .6); cursor: pointer;
   }
   #musicBtn.on { color: #fcd34d; text-shadow: 0 0 12px rgba(252, 211, 77, .9); }
   .signature {
@@ -327,7 +327,7 @@
        onto a black canvas and the tree never generated. Now the
        scene code arrives with the first ~200KB and the music
        streams in behind it. -->
-  <audio id="bgm" loop preload="metadata"></audio>
+  <audio id="bgm" loop preload="auto"></audio>
   <audio id="fireworkAudio" preload="auto"></audio>
   <audio id="firework2Audio" preload="auto"></audio>
   <button id="musicBtn" type="button" aria-pressed="false" aria-label="播放或暂停音乐">♪</button>
@@ -337,6 +337,9 @@
 (function () {
   "use strict";
   var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var UA = (typeof navigator !== "undefined" && navigator.userAgent) || "";
+  var isAndroid = /Android/i.test(UA);
+  var isWeChat = /MicroMessenger/i.test(UA);
   var canvas = document.getElementById("scene");
   var ctx = canvas.getContext("2d", { alpha: false });
   var greetingEl = document.getElementById("greeting");
@@ -365,13 +368,14 @@
   var poolGrad = null, treeGlowGrad = null, coneGradCache = null, gradCacheQ = -1;
   var auroraCanvas = document.createElement("canvas");
   var auroraCtx = auroraCanvas.getContext("2d");
-  var auroraScale = 0.14, auroraStamp = -1;
+  var auroraScale = isAndroid ? 0.10 : 0.14, auroraStamp = -1;
   function layout() {
     W = window.innerWidth; H = window.innerHeight;
     // cap pixel ratio (and total pixels) so phones hold 60fps
-    DPR = Math.min(window.devicePixelRatio || 1, W * H > 900000 ? 1.5 : 1.75,
-      Math.sqrt(2400000 / Math.max(1, W * H))) * perfScale;
-    DPR = Math.max(0.8, DPR);
+    DPR = Math.min(window.devicePixelRatio || 1,
+      isAndroid ? 1.2 : (W * H > 900000 ? 1.5 : 1.75),
+      Math.sqrt((isAndroid ? 1100000 : 2400000) / Math.max(1, W * H))) * perfScale;
+    DPR = Math.max(isAndroid ? 0.55 : 0.8, DPR);
     canvas.width = Math.round(W * DPR); canvas.height = Math.round(H * DPR);
     auroraCanvas.width = Math.max(2, Math.round(W * auroraScale));
     auroraCanvas.height = Math.max(2, Math.round(H * auroraScale));
@@ -829,7 +833,7 @@
   var bgDirty = true;
 
   var skyStars = [];
-  for (var i = 0; i < 230; i++) {
+  for (var i = 0; i < (isAndroid ? 140 : 230); i++) {
     var roll = Math.random();
     skyStars.push({ x: Math.random(), y: Math.pow(Math.random(), 1.35) * 0.66,
       r: rand(0.6, 1.9), phase: rand(0, 6.28), speed: rand(0.4, 1.8),
@@ -849,7 +853,7 @@
     var rings = 30;
     for (var k = 0; k < rings; k++) {
       var fr = 0.05 + 0.97 * Math.pow(k / (rings - 1), 1.06);
-      var count = Math.floor(26 + fr * 210);
+      var count = Math.floor((26 + fr * 210) * (isAndroid ? 0.6 : 1));
       for (var j = 0; j < count; j++) {
         ground.push({
           fr: fr + rand(-0.006, 0.006),
@@ -861,7 +865,7 @@
       }
     }
     for (var arm = 0; arm < 3; arm++) {
-      for (var a2 = 0; a2 < 1750; a2++) {
+      for (var a2 = 0; a2 < (isAndroid ? 900 : 1750); a2++) {
         var u = Math.pow(Math.random(), 0.80);
         var sfr = 0.045 + 0.975 * u;
         var jitter = (Math.random() + Math.random() - 1)
@@ -875,7 +879,7 @@
         });
       }
     }
-    for (var s = 0; s < 950; s++) {
+    for (var s = 0; s < (isAndroid ? 480 : 950); s++) {
       ground.push({
         fr: 0.04 + Math.pow(Math.random(), 0.68) * 1.0, ang: rand(0, 6.283),
         size: rand(0.45, 1.15), bright: rand(0.10, 0.58),
@@ -894,7 +898,7 @@
      screen height, size and opacity, and front puffs are drawn after the
      tree/gifts while back puffs go behind them — real parallax, no sticker. */
   var fogPuffs = [];
-  for (var fi9 = 0; fi9 < 76; fi9++) {
+  for (var fi9 = 0; fi9 < (isAndroid ? 44 : 76); fi9++) {
     fogPuffs.push({
       ang: rand(0, 6.283),
       fr: 0.30 + Math.pow(Math.random(), 0.8) * 0.78,
@@ -1013,7 +1017,7 @@
     for (var i = 0; i < TIER_N; i++) if (r <= tiers[i].cumWeight) return i;
     return TIER_N - 1;
   }
-  var treeCount = (W * H > 700000) ? 24200 : 20200;
+  var treeCount = isAndroid ? 11500 : ((W * H > 700000) ? 24200 : 20200);
   var tree = [];
   for (var ti = 0; ti < treeCount; ti++) {
     var h, ang, rf, palIdx, elong, shade, delay, sizeMul = 1, sway = 0.3;
@@ -1104,10 +1108,14 @@
     var swayA1 = tp.phase + tp.h * 4.0, swayA2 = tp.phase * 1.3;
     tp.swayCos1 = Math.cos(swayA1); tp.swaySin1 = Math.sin(swayA1);
     tp.swayCos2 = Math.cos(swayA2); tp.swaySin2 = Math.sin(swayA2);
+    tp.gCos = Math.cos(tp.gAng + tp.phase * 0.3);
+    tp.gSin = Math.sin(tp.gAng + tp.phase * 0.3);
+    tp.phCos = Math.cos(tp.phase); tp.phSin = Math.sin(tp.phase);
+    tp.scatterY0 = Math.sin(tp.phase * 2.7);
   }
   /* gold dust that rides the spiral ribbon */
   var spiralDust = [];
-  for (var sdi = 0; sdi < 1150; sdi++) {
+  for (var sdi = 0; sdi < (isAndroid ? 600 : 1150); sdi++) {
     spiralDust.push({
       bh: Math.pow(Math.random(), 0.9) * 0.94 + 0.03,
       jAng: rand(-0.05, 0.05), jR: rand(-4.5, 4.5), jY: rand(-3.5, 3.5),
@@ -1127,7 +1135,7 @@
      pattern — so balls, bells, stars, flakes and canes cover the whole
      canopy without clustering. */
   var ornaments = [];
-  var ORN_N = 96;
+  var ORN_N = isAndroid ? 64 : 96;
   var ORN_PATTERN = ["ball", "bell", "ball", "star", "ball", "flake",
     "ball", "candy", "ball", "star", "ball", "bell", "ball", "candy",
     "ball", "flake"];
@@ -1160,7 +1168,7 @@
     onp.anchorF = coneRadius(onp.h) / L.maxR;
   }
   var motes = [];
-  for (var mi = 0; mi < 70; mi++) {
+  for (var mi = 0; mi < (isAndroid ? 40 : 70); mi++) {
     motes.push({ a: rand(0, 6.283), r: rand(0.4, 1.5), y: Math.random(),
       speed: rand(0.014, 0.04), size: rand(0.8, 2), phase: rand(0, 6.28) });
   }
@@ -1169,7 +1177,7 @@
 
   /* ---------- snow ---------- */
   var snow = [];
-  var snowCount = reduced ? 0 : (L.portrait ? 125 : 175);
+  var snowCount = reduced ? 0 : (isAndroid ? 70 : (L.portrait ? 125 : 175));
   for (var si = 0; si < snowCount; si++) {
     var tierRoll = Math.random();
     var fg = tierRoll < 0.12, big = !fg && tierRoll < 0.5;
@@ -1268,7 +1276,7 @@
     if (sparks.length > 1300) sparks.splice(0, sparks.length - 1300);
     /* the tree-generating burst is the big one: wider, denser,
        brighter sparks than any plain or celebration firework */
-    var n = seed ? 195 : 155, speed = seed ? rand(150, 220) : rand(125, 195);
+    var n = isAndroid ? (seed ? 125 : 100) : (seed ? 195 : 155), speed = seed ? rand(150, 220) : rand(125, 195);
     for (var i = 0; i < n; i++) {
       var a = (i / n) * 6.283 + rand(-0.03, 0.03);
       var v = speed * rand(0.5, 1.08);
@@ -1276,7 +1284,7 @@
         pick(cols), seed ? rand(1.45, 2.8) : rand(1.3, 2.5), 20, seed, plain));
     }
     // inner ring of slower glitter so the burst stays pretty longer
-    var inner = seed ? 58 : 46;
+    var inner = isAndroid ? (seed ? 36 : 28) : (seed ? 58 : 46);
     for (var j = 0; j < inner; j++) {
       var a2 = rand(0, 6.283), v2 = speed * rand(0.16, 0.42);
       sparks.push(makeSpark(x, y, Math.cos(a2) * v2, Math.sin(a2) * v2,
@@ -1700,7 +1708,7 @@
 
   function drawAurora(t, alpha) {
     if (alpha <= 0.01) return;
-    if (t - auroraStamp > 0.085 || auroraStamp < 0) {
+    if (t - auroraStamp > (isAndroid ? 0.17 : 0.085) || auroraStamp < 0) {
       auroraStamp = t;
       var g = auroraCtx;
       g.setTransform(auroraScale, 0, 0, auroraScale, 0, 0);
@@ -3033,7 +3041,7 @@
   /* governor tiers: [particle density, resolution scale]. Full quality
      unless the frame rate actually sags; steps back up after sustained
      headroom, so a brief dip never costs quality for the whole session */
-  var PERF_TIERS = [[1, 1], [0.86, 1], [0.74, 0.9], [0.63, 0.8], [0.53, 0.7], [0.44, 0.62]];
+  var PERF_TIERS = [[1, 1], [0.86, 1], [0.74, 0.9], [0.63, 0.8], [0.53, 0.7], [0.44, 0.62], [0.36, 0.55]];
   var perfTier = 0, perfCooldown = 6, perfGood = 0;
   /* Start large screens a couple of tiers down and Android phones
      three: full quality can take hundreds of ms a frame where
@@ -3041,9 +3049,10 @@
      the gift looks dead while the governor is still counting
      frames. Tier 3 also switches off the full-screen grain pass.
      It climbs back up on its own if the device turns out fast. */
-  if (typeof navigator !== "undefined" &&
-      /Android/i.test(navigator.userAgent || "")) {
-    perfTier = 3;
+  if (isAndroid && isWeChat) {
+    perfTier = 5;   // WeChat WebView canvas is often software-rendered
+  } else if (isAndroid) {
+    perfTier = 4;
   } else if (W * H > 900000) {
     perfTier = 2;
   }
@@ -3514,14 +3523,14 @@
       /* badly struggling devices drop a tier after a handful of
          frames instead of sixteen — at several hundred ms a frame
          sixteen frames is most of the intro spent frozen */
-      else if (++frameCount >= (frameEma > 42 ? 6 : 16)) {
+      else if (++frameCount >= (frameEma > 34 ? 6 : 12)) {
         frameCount = 0;
         var nextTier = perfTier;
-        if (frameEma > 20 && perfTier < PERF_TIERS.length - 1) {
+        if (frameEma > 19 && perfTier < PERF_TIERS.length - 1) {
           nextTier = Math.min(PERF_TIERS.length - 1,
             perfTier + (frameEma > 42 ? 2 : 1));
           perfGood = 0;
-        } else if (perfTier > 0 && frameEma < 17.0) {
+        } else if (perfTier > 0 && frameEma < 15.5 && phase !== "intro") {
           if (++perfGood >= 8) { nextTier = perfTier - 1; perfGood = 0; }
         } else perfGood = 0;
         if (nextTier !== perfTier) {
@@ -3817,7 +3826,7 @@
          and breathing very slowly. Stacked, they fill the trunk side with
          soft shadowed foliage; no straight edge survives for the eye to
          read as a cone, and the needle grains land on top of it. */
-      for (var ci = 0; ci < TIER_N; ci++) {
+      for (var ci = 0; ci < TIER_N; ci += (quality < 0.6 ? 2 : 1)) {
         var ct = tiers[ci];
         var cAppear = smooth(ci / TIER_N * 0.72, ci / TIER_N * 0.72 + 0.34, formQ);
         if (cAppear <= 0) continue;
@@ -3852,7 +3861,7 @@
         ctx.restore();
       }
       ctx.globalAlpha = 1;
-      for (var tdi = 0; tdi < TIER_N; tdi++) {
+      for (var tdi = 0; tdi < TIER_N; tdi += (quality < 0.6 ? 2 : 1)) {
         var td = tiers[tdi];
         var appearT = smooth(tdi / TIER_N * 0.72, tdi / TIER_N * 0.72 + 0.34, formQ);
         if (appearT <= 0) continue;
@@ -3916,6 +3925,8 @@
     var cosRot = Math.cos(rot), sinRot = Math.sin(rot);
     var swaySin1 = Math.sin(t * 0.85), swayCos1 = Math.cos(t * 0.85);
     var swaySin2 = Math.sin(t * 0.70), swayCos2 = Math.cos(t * 0.70);
+    var cosT32 = Math.cos(t * 0.32), sinT32 = Math.sin(t * 0.32);
+    var cosT08 = Math.cos(t * 0.8), sinT08 = Math.sin(t * 0.8);
     var scattering = phase === "intro" || scElapsedG < 3.7;
     for (var pi = 0; phase !== "gift" && pi < tree.length; pi++) {
       if (quality < 0.99 && (pi % 10) >= quality * 10) continue;
@@ -3932,19 +3943,21 @@
         /* scattered cloud: a wide gold-green nebula the particles burst
            into, hang in, then gather out of into the tree */
         var scatterX = lerp(W / 2, L.cx, 0.55)
-          + Math.cos(p.gAng + t * 0.32 + p.phase * 0.3) * (0.10 + p.gFr * 0.98) * L.ringRx * 0.92;
-        var scatterY = clamp(H * 0.44 + Math.sin(p.phase * 2.7) * H * 0.30
-          + (p.h - 0.5) * H * 0.17 + Math.cos(t * 0.8 + p.phase) * 6, H * 0.05, H * 0.88);
+          + (p.gCos * cosT32 - p.gSin * sinT32) * (0.10 + p.gFr * 0.98) * L.ringRx * 0.92;
+        var scatterY = clamp(H * 0.44 + p.scatterY0 * H * 0.30
+          + (p.h - 0.5) * H * 0.17 + (cosT08 * p.phCos - sinT08 * p.phSin) * 6, H * 0.05, H * 0.88);
         if (phase === "intro") {
           var eS = easeOut(clamp((introTg - 0.05 - p.delay * 0.5) / 1.45, 0, 1));
+          var sinE = Math.sin(eS * 3.1416), cosE = Math.cos(eS * 3.1416);
           var burstX = lerp(W / 2, scatterX, eS)
-            + Math.sin(eS * 3.1416 + p.phase) * 15 * (1 - eS);
-          var burstY = lerp(H * 0.52, scatterY, eS) - Math.sin(eS * 3.1416) * H * 0.045;
+            + (sinE * p.phCos + cosE * p.phSin) * 15 * (1 - eS);
+          var burstY = lerp(H * 0.52, scatterY, eS) - sinE * H * 0.045;
           gathered = easeInOut(clamp((introTg - 2.35 - p.delay * 0.9) / 1.85, 0, 1));
+          var sinG = Math.sin(gathered * 3.1416);
           x = lerp(burstX, targetX, gathered);
-          y = lerp(burstY, targetY, gathered) - Math.sin(gathered * 3.1416) * (10 + p.h * 26);
+          y = lerp(burstY, targetY, gathered) - sinG * (10 + p.h * 26);
           // sweep in along a curved arc around the tree axis, not a straight line
-          var swA = Math.sin(gathered * 3.1416) * 0.42;
+          var swA = sinG * 0.42;
           var swX = x - L.cx, swY = y - H * 0.46;
           x = L.cx + swX * Math.cos(swA) - swY * Math.sin(swA) * 0.35;
           y = H * 0.46 + swY + swX * Math.sin(swA) * 0.35;
@@ -3956,9 +3969,10 @@
           var eSc = easeInOut(clamp(
             smooth(p.delay * 0.3, p.delay * 0.3 + 0.95, scElapsedG)
             * (1 - smooth(1.5 + p.delay * 0.55, 3.3, scElapsedG)), 0, 1));
+          var sinSc = Math.sin(eSc * 3.1416);
           x = lerp(targetX, scatterX, eSc);
-          y = lerp(targetY, scatterY, eSc) - Math.sin(eSc * 3.1416) * 14;
-          var swA2 = Math.sin(eSc * 3.1416) * 0.42;
+          y = lerp(targetY, scatterY, eSc) - sinSc * 14;
+          var swA2 = sinSc * 0.42;
           var swX2 = x - L.cx, swY2 = y - H * 0.46;
           x = L.cx + swX2 * Math.cos(swA2) - swY2 * Math.sin(swA2) * 0.35;
           y = H * 0.46 + swY2 + swX2 * Math.sin(swA2) * 0.35;
@@ -3976,7 +3990,7 @@
       if (phase === "intro") bright *= smooth(0, 0.3, introTg);
       x += (swaySin1 * p.swayCos1 + swayCos1 * p.swaySin1) * 0.55 * p.sway * gathered;
       y += (swayCos2 * p.swayCos2 - swaySin2 * p.swaySin2) * 0.35 * p.sway * gathered;
-      var grainSize = p.size * (0.50 + depth01 * 0.92);
+      var grainSize = p.size * (0.50 + depth01 * 0.92) * (isAndroid ? 1.22 : 1);
       pushParticle(palUse, bright, x, y,
         grainSize * (0.78 + 0.22 * gathered), p.elong, depth01);
       if (p.sparkle && gathered > 0.85 && depth01 > 0.55) sparklePts.push(x, y, p.phase);
@@ -3993,7 +4007,7 @@
        deep green in the shadowed middle, a trace of cool fog-light near
        the lit side. Very low alpha — it only softens contrast so the
        interior reads as depth, never as a shape. */
-    if (formQ > 0.35) {
+    if (formQ > 0.35 && quality >= 0.6) {
       var veilA = smooth(0.35, 0.9, formQ);
       ctx.globalCompositeOperation = "source-over";
       for (var vi = 0; vi < TIER_N; vi++) {
@@ -4655,7 +4669,8 @@
   var bgm = document.getElementById("bgm");
   var musicBtn = document.getElementById("musicBtn");
   var bgmStarted = false, bgmPlaying = false, fadeTimer = null;
-  var BGM_VOL = 0.9, BGM_FADE_MS = 11000;
+  var bgmUserOff = false, bgmWanted = false, lastWeChatTry = 0;
+  var BGM_VOL = 0.9, BGM_FADE_MS = 3000;
   function setMusicUI() {
     musicBtn.setAttribute("aria-pressed", bgmPlaying ? "true" : "false");
     if (bgmPlaying) musicBtn.classList.add("on");
@@ -4676,50 +4691,98 @@
     }, 50);
   }
   function bgmFailed() {
+    if (bgm && !bgm.paused && bgm.currentTime > 0) return;  // actually playing
     /* playback was refused (autoplay policy, WebView quirk): reset
        so the very next tap tries again instead of staying silent */
     bgmStarted = false; bgmPlaying = false; setMusicUI();
     if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
+  }
+  /* WeChat only lets audio start inside a gesture or its own bridge
+     callback. The embedded track lands after the gift tap, so the
+     first play() often happens outside any gesture and gets refused;
+     routing the retry through WeixinJSBridge is what gets it going. */
+  function tryWeChatBgm() {
+    if (!isWeChat || bgmUserOff || !bgm || !bgm.paused) return;
+    if (phase === "gift" && !bgmWanted) return;
+    var nowMs = Date.now();
+    if (nowMs - lastWeChatTry < 3000) return;
+    lastWeChatTry = nowMs;
+    try {
+      if (window.WeixinJSBridge && WeixinJSBridge.invoke) {
+        WeixinJSBridge.invoke("getNetworkType", {}, function () {
+          if (!bgmUserOff && bgm.paused) { bgmStarted = false; startBgm(); }
+        });
+      }
+    } catch (e) { /* next tap retries */ }
   }
   function startBgm() {
     /* the embedded track is assigned by the last script in the
        file, after this one: until it lands there is nothing to
        play, and latching bgmStarted here would block the real
        start when it arrives */
-    if (!bgm || bgmStarted || !bgm.getAttribute("src")) return;
+    bgmWanted = true;
+    if (!bgm || bgmUserOff || bgmStarted || !bgm.getAttribute("src")) return;
     bgmStarted = true; bgmPlaying = true; setMusicUI();
     try { bgm.muted = false; } catch (e) { /* ignore */ }
     bgm.volume = 0;
     var pr = null;
-    try { pr = bgm.play(); } catch (e) { bgmFailed(); return; }
+    try { pr = bgm.play(); } catch (e) { bgmFailed(); tryWeChatBgm(); return; }
     fadeBgmTo(BGM_VOL, BGM_FADE_MS);
-    if (pr && pr.catch) pr.catch(bgmFailed);
-    /* some Android WebViews neither resolve nor reject: if the
-       track is still paused a moment later, arm the retry */
+    if (pr && pr.catch) pr.catch(function () { bgmFailed(); tryWeChatBgm(); });
+    /* A big embedded track can take seconds to start on Android:
+       do not declare failure (and kill the fade, leaving volume 0)
+       just because it is still paused shortly after play(). Retry
+       once, and only reset if it is still paused well after that. */
     setTimeout(function () {
-      if (bgmPlaying && bgm.paused) bgmFailed();
-    }, 900);
+      if (!bgmPlaying || !bgm.paused || bgmUserOff) return;
+      var pr2 = null;
+      try { pr2 = bgm.play(); } catch (e) { /* handled below */ }
+      if (pr2 && pr2.catch) pr2.catch(function () { bgmFailed(); tryWeChatBgm(); });
+      setTimeout(function () {
+        if (bgmPlaying && bgm.paused) { bgmFailed(); tryWeChatBgm(); }
+      }, 3500);
+    }, 2200);
   }
   if (bgm) bgm.addEventListener("error", bgmFailed);
-  document.addEventListener("touchend", function () { ensureAudio(); },
-    { passive: true });
+  if (bgm) bgm.addEventListener("playing", function () {
+    bgmStarted = true; bgmPlaying = true; setMusicUI();
+    if (!bgmUserOff && bgm.volume < BGM_VOL - 0.05) fadeBgmTo(BGM_VOL, 1200);
+  });
+  document.addEventListener("WeixinJSBridgeReady", function () {
+    if ((phase !== "gift" || bgmWanted) && !bgmUserOff) startBgm();
+  });
+  /* any later touch is a fresh gesture Android accepts: if the music
+     was refused when the track landed, this is what starts it */
+  function bgmGestureRetry() {
+    ensureAudio();
+    if ((phase !== "gift" || bgmWanted) && !bgmUserOff) startBgm();
+  }
+  document.addEventListener("touchend", bgmGestureRetry, { passive: true });
+  document.addEventListener("click", bgmGestureRetry);
   var lastMusicToggle = 0;
   function toggleMusic() {
     var nowMs = Date.now();
     if (nowMs - lastMusicToggle < 600) return;   // touch + click echo
     lastMusicToggle = nowMs;
     ensureAudio();
-    if (!bgm || !bgm.getAttribute("src")) return;
+    if (!bgm) return;
+    if (!bgm.getAttribute("src")) {
+      /* track still downloading: remember the wish, start on arrival */
+      bgmWanted = true; bgmUserOff = false; bgmPlaying = true; setMusicUI();
+      return;
+    }
     if (bgmPlaying) {
+      bgmUserOff = true; bgmWanted = false;
       bgmPlaying = false; setMusicUI(); setSfxMuted(true);
       fadeBgmTo(0, 700, function () { bgm.pause(); });
     } else {
+      bgmUserOff = false; bgmWanted = true;
       bgmStarted = true; bgmPlaying = true; setMusicUI(); setSfxMuted(false);
       try { bgm.muted = false; } catch (e) { /* ignore */ }
       var pr = null;
-      try { pr = bgm.play(); } catch (e) { bgmFailed(); return; }
-      if (pr && pr.catch) pr.catch(bgmFailed);
-      fadeBgmTo(BGM_VOL, bgm.currentTime > 0.1 ? 2500 : BGM_FADE_MS);
+      try { pr = bgm.play(); } catch (e) { bgmFailed(); tryWeChatBgm(); return; }
+      if (pr && pr.catch) pr.catch(function () { bgmFailed(); tryWeChatBgm(); });
+      fadeBgmTo(BGM_VOL, bgm.currentTime > 0.1 ? 1500 : BGM_FADE_MS);
     }
   }
   musicBtn.addEventListener("touchstart", function (e) {
@@ -4738,7 +4801,7 @@
   window.__audioSrcReady = function () {
     loadFirework("fireworkAudio", fireworkKeep);
     loadFirework("firework2Audio", firework2Keep);
-    if (phase !== "gift" && !reduced) startBgm();
+    if ((phase !== "gift" || bgmWanted) && !reduced && !bgmUserOff) startBgm();
   };
   window.__giftReady = true;
 })();
@@ -4774,7 +4837,7 @@
           if (pr && pr.catch) pr.catch(function () {});
           var t0 = Date.now();
           var fade = setInterval(function () {
-            var f = Math.min(1, (Date.now() - t0) / 6000);
+            var f = Math.min(1, (Date.now() - t0) / 3000);
             try { bgm.volume = 0.9 * f; }
             catch (err) { clearInterval(fade); }
             if (f >= 1) clearInterval(fade);
@@ -4814,7 +4877,7 @@
         if (pr && pr.catch) pr.catch(function () {});
         var t0 = Date.now();
         var fade = setInterval(function () {
-          var f = Math.min(1, (Date.now() - t0) / 6000);
+          var f = Math.min(1, (Date.now() - t0) / 3000);
           try { bgm.volume = 0.9 * f; } catch (err) { clearInterval(fade); }
           if (f >= 1) clearInterval(fade);
         }, 100);
